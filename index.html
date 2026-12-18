@@ -1,0 +1,951 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Наследие дома Вейн — Терминал Команды</title>
+    <style>
+        :root {
+            --bg: #08090c;
+            --panel: rgba(14, 16, 22, 0.92);
+            --card: #161821;
+            --gold: #d4a838;
+            --red: #b82929;
+            --text: #e6e2d8;
+            --muted: #9aa0b0;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html, body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: Georgia, serif;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 58px;
+            padding: 8px 14px;
+            background: linear-gradient(to bottom, rgba(5, 6, 8, 0.95) 0%, rgba(5, 6, 8, 0.75) 100%);
+            backdrop-filter: blur(6px);
+            border-bottom: 1px solid rgba(212, 168, 56, 0.25);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            z-index: 60;
+        }
+        .room-select-wrap {
+            flex: 1;
+            max-width: 340px;
+        }
+        select#room-select {
+            width: 100%;
+            padding: 8px 10px;
+            background: rgba(24, 27, 38, 0.95);
+            color: var(--gold);
+            border: 1px solid rgba(212, 168, 56, 0.5);
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: bold;
+            border-radius: 6px;
+            outline: none;
+        }
+        .actions-counter {
+            background: rgba(15, 17, 24, 0.9);
+            border: 1px solid var(--gold);
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 13px;
+            color: var(--gold);
+            font-weight: bold;
+            white-space: nowrap;
+        }
+        .actions-counter.empty {
+            border-color: var(--red);
+            color: #ff7a7a;
+            background: rgba(184, 41, 41, 0.25);
+        }
+
+        .room-intro-banner {
+            position: fixed;
+            top: 66px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: calc(100% - 24px);
+            max-width: 720px;
+            background: rgba(10, 12, 17, 0.82);
+            backdrop-filter: blur(5px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            line-height: 1.4;
+            color: #d0ccc2;
+            font-style: italic;
+            text-align: center;
+            z-index: 40;
+            pointer-events: none;
+            transition: opacity 0.4s;
+        }
+
+        .fullscreen-viewport {
+            position: fixed;
+            top: 58px;
+            bottom: 52px;
+            left: 0;
+            right: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #050608;
+            overflow: hidden;
+        }
+
+        .scene-blur-bg {
+            position: absolute;
+            inset: -20px;
+            width: calc(100% + 40px);
+            height: calc(100% + 40px);
+            object-fit: cover;
+            filter: blur(22px) brightness(0.32);
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        .image-wrapper {
+            position: relative;
+            z-index: 5;
+            max-width: 100%;
+            max-height: 100%;
+            display: inline-flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 0 40px rgba(0, 0, 0, 0.9);
+        }
+        .scene-bg {
+            display: block;
+            max-width: 100vw;
+            max-height: calc(100vh - 110px);
+            width: auto;
+            height: auto;
+            object-fit: contain;
+        }
+
+        .hotspot {
+            position: absolute;
+            width: 42px;
+            height: 42px;
+            transform: translate(-50%, -50%);
+            border-radius: 50%;
+            background: rgba(15, 17, 24, 0.75);
+            border: 2px solid var(--gold);
+            color: #fff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 18px;
+            cursor: pointer;
+            box-shadow: 0 0 18px rgba(212, 168, 56, 0.95);
+            animation: beacon 2s infinite;
+            z-index: 20;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .hotspot.inspected {
+            background: rgba(34, 110, 58, 0.85);
+            border-color: #6ee790;
+            animation: none;
+            box-shadow: 0 0 12px rgba(110, 231, 144, 0.7);
+        }
+        .hotspot.disabled {
+            opacity: 0.35;
+            border-color: #777;
+            animation: none;
+        }
+        @keyframes beacon {
+            0% { transform: translate(-50%, -50%) scale(0.95); box-shadow: 0 0 0 0 rgba(212, 168, 56, 0.85); }
+            70% { transform: translate(-50%, -50%) scale(1.12); box-shadow: 0 0 0 16px rgba(212, 168, 56, 0); }
+            100% { transform: translate(-50%, -50%) scale(0.95); box-shadow: 0 0 0 0 rgba(212, 168, 56, 0); }
+        }
+
+        .journal-drawer {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(13, 15, 21, 0.96);
+            backdrop-filter: blur(10px);
+            border-top: 1px solid var(--gold);
+            z-index: 55;
+            transition: height 0.35s ease;
+            height: 52px;
+            display: flex;
+            flex-direction: column;
+        }
+        .journal-drawer.open {
+            height: 62vh;
+        }
+        .drawer-toggle {
+            height: 52px;
+            min-height: 52px;
+            padding: 0 18px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            color: var(--gold);
+            font-size: 14px;
+            font-weight: bold;
+            letter-spacing: 0.5px;
+            user-select: none;
+        }
+        .findings-list {
+            padding: 10px 18px 25px 18px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .finding-card {
+            background: var(--card);
+            border-left: 3px solid var(--gold);
+            padding: 12px 14px;
+            border-radius: 0 6px 6px 0;
+            cursor: pointer;
+        }
+        .finding-card h3 { font-size: 15px; color: var(--gold); margin-bottom: 6px; }
+        .finding-card p { font-size: 13.5px; line-height: 1.45; color: #ddd; }
+        .special-tag {
+            display: inline-block;
+            margin-top: 8px;
+            padding: 4px 9px;
+            background: rgba(184, 41, 41, 0.25);
+            border: 1px solid var(--red);
+            color: #ff8f8f;
+            font-size: 12px;
+            border-radius: 4px;
+        }
+
+        .ritual-screen {
+            position: fixed;
+            inset: 0;
+            padding: 72px 16px 30px 16px;
+            background: radial-gradient(circle at top, #1b1724 0%, #090a0d 100%);
+            overflow-y: auto;
+            display: none;
+            z-index: 45;
+        }
+        .ritual-box {
+            max-width: 560px;
+            margin: 0 auto;
+            background: var(--card);
+            border: 1px solid var(--gold);
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+        }
+        .ritual-box h2 {
+            color: var(--gold);
+            font-size: 19px;
+            margin-bottom: 10px;
+            text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .ritual-step {
+            margin-top: 16px;
+            padding-top: 14px;
+            border-top: 1px solid #2b2f3d;
+        }
+        .ritual-step label.step-title {
+            display: block;
+            font-size: 14px;
+            color: var(--gold);
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+        .ritual-box select, .ritual-box input[type="text"] {
+            width: 100%;
+            padding: 10px;
+            background: #0d0e12;
+            color: var(--text);
+            border: 1px solid #44495e;
+            border-radius: 4px;
+            font-family: inherit;
+            font-size: 14px;
+        }
+        .items-checklist {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        .check-item {
+            background: #101218;
+            border: 1px solid #2e3242;
+            padding: 8px;
+            border-radius: 4px;
+            font-size: 12.5px;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            cursor: pointer;
+        }
+        .ritual-submit {
+            width: 100%;
+            margin-top: 20px;
+            padding: 13px;
+            background: var(--red);
+            color: #fff;
+            border: 1px solid #ff6b6b;
+            font-family: inherit;
+            font-size: 15px;
+            font-weight: bold;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .ritual-result {
+            margin-top: 16px;
+            padding: 14px;
+            border-radius: 6px;
+            font-size: 14px;
+            line-height: 1.5;
+            display: none;
+        }
+        .ritual-result.win {
+            background: rgba(35, 115, 60, 0.25);
+            border: 1px solid #5cd67d;
+            color: #b8f5c8;
+        }
+        .ritual-result.lose {
+            background: rgba(184, 41, 41, 0.25);
+            border: 1px solid #ff6b6b;
+            color: #ffb8b8;
+        }
+
+        .modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.88);
+            backdrop-filter: blur(4px);
+            z-index: 100;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+        }
+        .modal-content {
+            background: #161922;
+            border: 1px solid var(--gold);
+            max-width: 460px;
+            width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
+            border-radius: 8px;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.95);
+            animation: popIn 0.25s ease;
+        }
+        @keyframes popIn {
+            from { opacity: 0; transform: scale(0.92); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .clue-zoom-box {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16 / 10;
+            background: #090a0e;
+            border-bottom: 1px solid rgba(212, 168, 56, 0.35);
+            overflow: hidden;
+            cursor: zoom-in;
+        }
+        .clue-zoom-box img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            transition: transform 0.35s ease;
+        }
+        .clue-zoom-box.zoomed {
+            cursor: zoom-out;
+        }
+        .clue-zoom-box.zoomed img {
+            transform: scale(1.45);
+        }
+        .zoom-hint {
+            position: absolute;
+            bottom: 8px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.7);
+            color: var(--gold);
+            font-size: 11px;
+            padding: 3px 8px;
+            border-radius: 12px;
+            border: 1px solid rgba(212, 168, 56, 0.4);
+            pointer-events: none;
+        }
+        .modal-body {
+            padding: 18px 20px 20px 20px;
+        }
+        .modal-body h2 {
+            color: var(--gold);
+            font-size: 18px;
+            margin-bottom: 10px;
+        }
+        .modal-body p {
+            font-size: 14.5px;
+            line-height: 1.55;
+            margin-bottom: 12px;
+            color: #eae6dc;
+        }
+        .close-btn {
+            width: 100%;
+            padding: 11px;
+            background: var(--gold);
+            color: #0b0c10;
+            border: none;
+            font-weight: bold;
+            font-size: 14.5px;
+            cursor: pointer;
+            border-radius: 5px;
+            margin-top: 6px;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="room-select-wrap">
+        <select id="room-select" onchange="loadRoom(this.value)">
+            <option value="1">01. Главный Холл (Раунд 1)</option>
+            <option value="2">02. Столовая (Раунд 1)</option>
+            <option value="3">🔒 03. Библиотека (Раунд 2)</option>
+            <option value="4">🔒 04. Кабинет Артура (Раунд 2)</option>
+            <option value="5">🔒 05. Детская — Замуровано (Раунд 3)</option>
+            <option value="6">🔒 06. Оранжерея (Раунд 3)</option>
+            <option value="7">🔒 07. Тайная молельня (Раунд 4)</option>
+            <option value="8">🔒 08. Башня с Часами — ФИНАЛ (Раунд 5)</option>
+        </select>
+    </div>
+    <div class="actions-counter" id="counter">Осмотров: 3 / 3</div>
+</header>
+
+<div class="room-intro-banner" id="room-desc">
+    Нажимайте на золотые маркеры. Лимит осмотров в комнате: 3 объекта.
+</div>
+
+<div class="fullscreen-viewport" id="viewport">
+    <img id="room-blur-bg" class="scene-blur-bg" src="" alt="">
+    <div class="image-wrapper" id="scene">
+        <img id="room-img" class="scene-bg" src="" alt="Комната">
+    </div>
+</div>
+
+<div class="journal-drawer" id="journal-drawer">
+    <div class="drawer-toggle" onclick="toggleDrawer()">
+        <span id="drawer-title">📜 Журнал находок комнаты (0)</span>
+        <span id="drawer-arrow">▲ Открыть</span>
+    </div>
+    <div class="findings-list" id="findings-list"></div>
+</div>
+
+<div class="ritual-screen" id="ritual-screen">
+    <div class="ritual-box">
+        <h2>🕰️ Алтарь Башни с Часами</h2>
+        <p style="font-size: 13.5px; color: #bbb; text-align: center; line-height: 1.5;">
+            Огромный маятник из чёрного обсидиана гудит, рассекая воздух. Чтобы разорвать проклятие 1894 года и спастись до рассвета, заполните все 4 условия ритуала:
+        </p>
+
+        <div class="ritual-step">
+            <label class="step-title">1. Кого проклятие 1894 года выбрало жертвой сегодня в полночь?</label>
+            <select id="r-victim">
+                <option value="">-- Выберите персонажа --</option>
+                <option value="clara">Клара Вейн (Художница)</option>
+                <option value="victor">Виктор Вейн (Врач-психиатр)</option>
+                <option value="eleanor">Элеонора Кроу (Дочь экономки)</option>
+                <option value="heinrich">Генрих Шталь (Адвокат)</option>
+                <option value="marcus">Маркус Блэк (Архитектор)</option>
+                <option value="agata">Доктор Агата Рей (Медиум)</option>
+                <option value="oliver">Оливер Грант (Инженер)</option>
+                <option value="iren">Сестра Ирен (Архивариус)</option>
+                <option value="jack">Джек Рэйвен (Фотограф)</option>
+                <option value="lilian">Лилиан Кросс (Журналист)</option>
+            </select>
+        </div>
+
+        <div class="ritual-step">
+            <label class="step-title">2. Выберите РОВНО ТРИ личные вещи замурованных жертв для алтаря:</label>
+            <div class="items-checklist">
+                <label class="check-item"><input type="checkbox" name="r-items" value="thimble"> Серебряный напёрсток</label>
+                <label class="check-item"><input type="checkbox" name="r-items" value="cup"> Серебряный кубок</label>
+                <label class="check-item"><input type="checkbox" name="r-items" value="secateurs"> Садовый секатор</label>
+                <label class="check-item"><input type="checkbox" name="r-items" value="gear"> Бронзовая шестерня</label>
+                <label class="check-item"><input type="checkbox" name="r-items" value="brooch"> Брошь-катушка</label>
+                <label class="check-item"><input type="checkbox" name="r-items" value="flask"> Склянка с удобрением</label>
+            </div>
+        </div>
+
+        <div class="ritual-step">
+            <label class="step-title">3. На какое время нужно остановить маятник башенных часов? (Формат ЧЧ:ММ)</label>
+            <input type="text" id="r-time" placeholder="Например: 12:00">
+        </div>
+
+        <div class="ritual-step">
+            <label class="step-title">4. Что сделать с обсидиановым зеркалом на корпусе часов?</label>
+            <select id="r-mirror">
+                <option value="">-- Выберите действие --</option>
+                <option value="smash">Разбить зеркало бронзовой шестернёй</option>
+                <option value="cover">Накрыть зеркало чёрным траурным шёлком</option>
+                <option value="burn">Сжечь рядом алтарную книгу</option>
+            </select>
+        </div>
+
+        <button class="ritual-submit" onclick="checkRitual()">Совершить ритуал</button>
+        <div class="ritual-result" id="ritual-result"></div>
+    </div>
+</div>
+
+<div class="modal" id="pass-modal">
+    <div class="modal-content" style="padding: 22px; text-align: center;">
+        <h2 style="color: var(--gold); margin-bottom: 10px;">🔒 Комната заперта</h2>
+        <p id="pass-hint" style="font-size: 14px; color: #ccc; margin-bottom: 15px;">Введите код доступа, чтобы войти:</p>
+        <input type="text" id="pass-input" placeholder="Код или слово..." style="width: 100%; padding: 12px; background: #0b0c10; border: 1px solid var(--gold); color: #fff; font-size: 16px; text-align: center; text-transform: uppercase; border-radius: 4px; margin-bottom: 12px;">
+        <div id="pass-error" style="color: #ff6b6b; font-size: 13px; margin-bottom: 10px; display: none;">Неверный код! Ищите подсказки в открытых комнатах или спросите ведущего.</div>
+        <div style="display: flex; gap: 10px;">
+            <button class="close-btn" style="background: #2a2e3d; color: #fff; margin-top: 0;" onclick="cancelPass()">Назад</button>
+            <button class="close-btn" style="margin-top: 0;" onclick="submitPass()">Открыть</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal" id="clue-modal">
+    <div class="modal-content">
+        <div class="clue-zoom-box" id="zoom-box" onclick="toggleZoom()">
+            <img id="modal-img" src="" alt="Крупный план улики">
+            <span class="zoom-hint" id="zoom-hint">🔍 Нажмите на фото, чтобы приблизить</span>
+        </div>
+        <div class="modal-body">
+            <h2 id="modal-title">Название объекта</h2>
+            <p id="modal-text">Описание находки...</p>
+            <div id="modal-tag"></div>
+            <button class="close-btn" onclick="closeModal()">Записать в журнал</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const roomPasswords = {
+        "3": { code: "1894", hint: "Раунд 2: Введите год основания рода с портрета Томаса Вейна (4 цифры)" },
+        "4": { code: "1894", hint: "Раунд 2: Введите год основания рода с портрета Томаса Вейна (4 цифры)" },
+        "5": { code: "2006", hint: "Раунд 3: Введите год замуровывания крыла (20 лет назад) или код после сцены в повязках" },
+        "6": { code: "2006", hint: "Раунд 3: Введите год замуровывания крыла (20 лет назад) или код после сцены в повязках" },
+        "7": { code: "0315", hint: "Раунд 4: Введите 4 цифры времени с циферблата в Столовой (без двоеточия)" },
+        "8": { code: "ВОРОН", hint: "Финал (Раунд 5): Введите кодовое слово с сургучной печати в Кабинете Артура" }
+    };
+    const unlockedRooms = { "1": true, "2": true };
+    let pendingRoomId = null;
+
+    function makePlaceholder(title, bgColor) {
+        const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900">' +
+                    '<defs><radialGradient id="g" cx="50%" cy="50%" r="70%"><stop offset="0%" stop-color="' + bgColor + '"/><stop offset="100%" stop-color="#06070a"/></radialGradient></defs>' +
+                    '<rect width="1200" height="900" fill="url(#g)"/>' +
+                    '<rect x="40" y="40" width="1120" height="820" fill="none" stroke="#c59b27" stroke-width="2" stroke-opacity="0.35"/>' +
+                    '<text x="600" y="435" font-family="Georgia" font-size="38" fill="#c59b27" text-anchor="middle" opacity="0.65">' + title + '</text>' +
+                    '<text x="600" y="485" font-family="Georgia" font-size="20" fill="#888" text-anchor="middle">Положите файл roomX.jpg в папку с игрой для замены фона</text>' +
+                    '</svg>';
+        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    function makeClueCardSVG(icon, title, subtitle) {
+        const safeTitle = title.replace(/[<>&'"]/g, '');
+        const safeSub = (subtitle || 'Детальный осмотр предмета').replace(/[<>&'"]/g, '');
+        const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500">' +
+                    '<defs><radialGradient id="cg" cx="50%" cy="45%" r="65%"><stop offset="0%" stop-color="#252938"/><stop offset="100%" stop-color="#090a0f"/></radialGradient></defs>' +
+                    '<rect width="800" height="500" fill="url(#cg)"/>' +
+                    '<rect x="24" y="24" width="752" height="452" fill="none" stroke="#d4a838" stroke-width="2" stroke-opacity="0.45"/>' +
+                    '<rect x="32" y="32" width="736" height="436" fill="none" stroke="#d4a838" stroke-width="1" stroke-opacity="0.2"/>' +
+                    '<circle cx="400" cy="195" r="78" fill="rgba(212,168,56,0.08)" stroke="#d4a838" stroke-width="1.5" stroke-dasharray="6 4"/>' +
+                    '<text x="400" y="220" font-size="76" text-anchor="middle">' + icon + '</text>' +
+                    '<text x="400" y="335" font-family="Georgia" font-size="26" font-weight="bold" fill="#e6c667" text-anchor="middle">' + safeTitle + '</text>' +
+                    '<text x="400" y="375" font-family="Georgia" font-size="16" fill="#9aa0b0" font-style="italic" text-anchor="middle">' + safeSub + '</text>' +
+                    '<text x="400" y="435" font-family="Georgia" font-size="12" fill="#666b7a" letter-spacing="2" text-anchor="middle">АРХИВ УЛИК ДОМА ВЕЙН</text>' +
+                    '</svg>';
+        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    const roomsData = {
+        "1": {
+            file: "room1.jpg",
+            title: "01. Главный Холл",
+            desc: "Холодный синий огонь пляшет в камине. На стенах висят портреты предков рода Вейн.",
+            img: makePlaceholder("01. ГЛАВНЫЙ ХОЛЛ ОСОБНЯКА", "#1a1d29"),
+            spots: [
+                { x: 14, y: 42, icon: "🖼️", file: "clue_1_1.jpg", sub: "Масло, холст • Датировано 1894 годом", title: "Портрет основателя Томаса Вейна", text: "На табличке выгравировано: «Томас Вейн, 1894». В руках на портрете он держит карманные часы из чёрного камня, а на его безымянном пальце нет тени.", tag: "" },
+                { x: 45, y: 78, icon: "🔥", file: "clue_1_2.jpg", sub: "Обугленный пергамент в холодной золе", title: "Каминная решётка", text: "Огонь не даёт тепла. В золе лежит обгоревший обрывок письма нотариуса: «...Восточное крыло было замуровано ровно двадцать лет назад, в ночь исчезновения троих...»", tag: "📌 УЛИКА: Запишите дату (20 лет назад)" },
+                { x: 86, y: 38, icon: "🪞", file: "clue_1_3.jpg", sub: "Заледеневшее стекло и клочок чёрной ткани", title: "Высокое трюмо у лестницы", text: "Стекло покрыто инеем. В углу рамы застрял клочок чёрного шёлка. На стекле проступает надпись: «Второй ключ откроет тот, кто слышит мёртвых».", tag: "⚡ СПЕЦДЕЙСТВИЕ (Медиум Агата): Вы чувствуете, что сущности нужны вещи трёх слуг." },
+                { x: 60, y: 85, icon: "🧳", file: "clue_1_4.jpg", sub: "Разорванная кожаная сумка у порога", title: "Саквояж нотариуса", text: "Саквояж брошен у входной двери, замок сорван изнутри. Внутри лежит запечатанный конверт.", tag: "✉️ ВОЗЬМИТЕ СО СТОЛА: Конверт №1 вашей команды" },
+                { x: 65, y: 50, icon: "🚪", file: "clue_1_5.jpg", sub: "Застывшая чёрная смола на дубовых створках", title: "Парадные дубовые двери", text: "Щели между створками затянуты чёрной коркой, похожей на застывший обсидиан. Выйти невозможно.", tag: "" }
+            ]
+        },
+        "2": {
+            file: "room2.jpg",
+            title: "02. Столовая",
+            desc: "Длинный стол накрыт на двенадцать персон, но посуда покрыта толстым слоем пыли.",
+            img: makePlaceholder("02. СТАРАЯ СТОЛОВАЯ", "#241919"),
+            spots: [
+                { x: 40, y: 58, icon: "🍷", file: "clue_2_1.jpg", sub: "Потемневшее серебро и засохший осадок", title: "Опрокинутый серебряный кубок", text: "Вино давно высохло, оставив бурый след. Рядом лежит дешёвая медная брошь.", tag: "" },
+                { x: 32, y: 48, icon: "🕯️", file: "clue_2_2.jpg", sub: "Записка под основанием канделябра", title: "Трёхсвечник на столе", text: "Под подсвечником спрятана записка: «Марта, Тобиас и Карл не уехали. Они всё ещё за стеной».", tag: "📌 ИМЕНА ЖЕРТВ: Марта, Тобиас, Карл" },
+                { x: 82, y: 36, icon: "🧱", file: "clue_2_3.jpg", sub: "Свежая кирпичная кладка под обоями", title: "Глухая стена с обоями", text: "Обои вздулись. Если постучать — звук пустой, оттуда тянет ледяным сквозняком.", tag: "⚡ СПЕЦДЕЙСТВИЕ (Архитектор Маркус / Инженер Оливер): Стена возведена 20 лет назад без цемента." },
+                { x: 20, y: 20, icon: "🕰️", file: "clue_2_4.jpg", sub: "Царапины на пыльном стекле циферблата", title: "Настенные часы без стрелок", text: "Циферблат пуст, но на стекле царапиной выведена римская цифра III и цифра 15.", tag: "📌 ПОДСКАЗКА ВРЕМЕНИ: III и 15" },
+                { x: 58, y: 66, icon: "🍽️", file: "clue_2_5.jpg", sub: "Фарфоровый сервиз с гербом ворона", title: "Тарелка во главе стола", text: "Приборы разложены идеально ровно, но на фарфоре лежит мёртвая ночная бабочка. Под тарелкой пусто — только отпечаток влажного кольца от стакана.", tag: "" },
+                { x: 7, y: 72, icon: "🪑", file: "clue_2_6.jpg", sub: "Резной дубовый стул с высокой спинкой", title: "Отодвинутое кресло хозяина", text: "Обивка из бордового бархата выцвела и покрылась плесенью. На подлокотнике остались глубокие царапины, будто кто-то вцепился в дерево ногтями.", tag: "" }
+            ]
+        },
+        "3": {
+            file: "room3.jpg",
+            title: "03. Библиотека",
+            desc: "Стеллажи уходят под самый потолок. Воздух тяжёлый от запаха старой бумаги и озона.",
+            img: makePlaceholder("03. БИБЛИОТЕКА ВЕЙНОВ", "#16211f"),
+            spots: [
+                { x: 50, y: 20, icon: "👩", file: "clue_3_1.jpg", sub: "Скрытый механизм за деревянной рамой", title: "Портрет женщины в синем", text: "За рамой нащупывается холодный железный рычаг, открывающий потайную нишу в стене.", tag: "🔓 ТАЙНИК (Нужна Клара Вейн): Если с вами Клара, возьмите со стола карточку «Серебряный напёрсток»!" },
+                { x: 72, y: 66, icon: "📖", file: "clue_3_2.jpg", sub: "Оттиск чернил на старой промокашке", title: "Родословная книга Вейнов", text: "Страница вырвана, но на промокашке отпечаталось: «Сын Артура рождён 15 декабря. Подмена совершена в приюте Святого Луки».", tag: "📌 УЛИКА: Ищите, кто родился 15 декабря!" },
+                { x: 20, y: 64, icon: "📜", file: "clue_3_3.jpg", sub: "Древний манускрипт о вулканическом стекле", title: "Трактат об обсидиане", text: "«Зеркало из вулканического стекла удерживает тень. Разбить его — значит выпустить Голод наружу. Усмирить его может лишь шёлк траура».", tag: "⚠️ ПРАВИЛО РИТУАЛА: Не разбивать зеркало!" },
+                { x: 15, y: 35, icon: "📚", file: "clue_3_4.jpg", sub: "Верхний ряд старинных энциклопедий", title: "Пыльные фолианты по астрономии", text: "Тяжёлые тома в кожаных переплётах посвящены лунным затмениям XIX века. Между страниц заложена засушенная ветка полыни, но никаких записей нет.", tag: "" },
+                { x: 84, y: 42, icon: "🪜", file: "clue_3_5.jpg", sub: "Передвижная лестница у стеллажа", title: "Дубовая библиотечная стремянка", text: "Одна из ступенек треснула пополам. На самом верху шкафа стоит закрытая жестяная коробка — внутри оказываются лишь засохшие перья и пустая чернильница.", tag: "" }
+            ]
+        },
+        "4": {
+            file: "room4.jpg",
+            title: "04. Кабинет Артура",
+            desc: "Тяжёлый дубовый стол завален чертежами часовых механизмов и старыми выписками.",
+            img: makePlaceholder("04. КАБИНЕТ АРТУРА ВЕЙНА", "#241f16"),
+            spots: [
+                { x: 16, y: 40, icon: "🗄️", file: "clue_4_1.jpg", sub: "Бухгалтерская книга за 2006 год", title: "Картотека с документами", text: "Выписки о выплатах трём слугам 20 лет назад — гувернантке Марте, садовнику Тобиасу и часовщику Карлу. Напротив фамилий пометка: «Навечно в стенах».", tag: "" },
+                { x: 54, y: 38, icon: "📜", file: "clue_4_2.jpg", sub: "Метрика из приюта Святого Луки", title: "Свидетельство о рождении в сейфе", text: "Документ из приюта Святого Луки (15 декабря). Приписка Артура: «Я отдал своего сына на усыновление в ветвь двоюродных братьев. Никто не должен знать, что Виктор — мой первенец».", tag: "📌 ЖЕРТВА ПРОКЛЯТИЯ: Виктор Вейн" },
+                { x: 50, y: 60, icon: "⚙️", file: "clue_4_3.jpg", sub: "Схема анкерного узла башенных часов", title: "Чертежи башенного маятника", text: "Схема устройства главных часов: для блокировки хода в центральный вал нужно вставить бронзовую шестерню и остановить стрелки ровно в 03:15.", tag: "📌 ВРЕМЯ ОСТАНОВКИ: 03:15" },
+                { x: 78, y: 76, icon: "✉️", file: "clue_4_4.jpg", sub: "Сургучная печать с гербом ворона", title: "Нижний ящик стола", text: "Внутри лежит запечатанный конверт с фотографиями из прошлого. На сургучной печати выбито кодовое слово: ВОРОН.", tag: "✉️ ВОЗЬМИТЕ СО СТОЛА: Конверт №2 вашей команды" },
+                { x: 34, y: 52, icon: "💡", file: "clue_4_5.jpg", sub: "Латунная лампа с зелёным абажуром", title: "Настольная лампа хозяина", text: "Стеклянный плафон треснул сбоку. Под основанием лампы приклеен старый ярлык венецианской мастерской с серийным номером, не имеющим отношения к делу.", tag: "" },
+                { x: 90, y: 38, icon: "🗺️", file: "clue_4_6.jpg", sub: "Выцветшая топографическая карта побережья", title: "Схема земельных владений на стене", text: "На карте отмечены границы поместья «Вороний Утёс» и старая дорога к маяку. Бумага отсырела, чернила в углах расплылись.", tag: "" }
+            ]
+        },
+        "5": {
+            file: "room5.jpg",
+            title: "05. Детская (Замурованное крыло)",
+            desc: "Слой пыли толщиной в палец. Деревянная лошадка покачивается сама по себе.",
+            img: makePlaceholder("05. ЗАМУРОВАННАЯ ДЕТСКАЯ", "#1d1826"),
+            spots: [
+                { x: 30, y: 70, icon: "🧸", file: "clue_5_1.jpg", sub: "Потёртая записная книжка в кожаном переплёте", title: "Сундук с игрушками", text: "Под куклами лежит тетрадь гувернантки Марты: «Хозяин запер нас здесь. Тобиас пытался выломать дверь своим секатором. У Карла осталась запасная шестерня от башенных часов».", tag: "📌 ПРЕДМЕТЫ: Напёрсток, Секатор, Шестерня" },
+                { x: 76, y: 19, icon: "🕳️", file: "clue_5_2.jpg", sub: "Обрывок суконного рукава в решётке", title: "Вентиляционная решётка", text: "Внутри узкой шахты виден застрявший рукав рабочей куртки часовщика Карла.", tag: "🔓 ТАЙНИК (Нужен Инженер Оливер или Архитектор Маркус): Возьмите со стола карточку «Бронзовая шестерня»!" },
+                { x: 56, y: 45, icon: "🪞", file: "clue_5_3.jpg", sub: "Предупреждение на расколотой амальгаме", title: "Треснувшее детское зеркало", text: "На пыльном стекле пальцем выведено: «Не бей стекло, иначе тень выйдет наружу. Укрой её чёрным шёлком».", tag: "" },
+                { x: 40, y: 70, icon: "🐎", file: "clue_5_4.jpg", sub: "Деревянная игрушка с облезлой краской", title: "Качалка у окна", text: "Полозья тихо поскрипывают на неровных половицах. В седле игрушки пусто — только клочок серой паутины и осыпавшаяся штукатурка.", tag: "" },
+                { x: 74, y: 72, icon: "🛏️", file: "clue_5_5.jpg", sub: "Железная кровать под серым покрывалом", title: "Детская кровать у стены", text: "Пружины матраса проржавели насквозь. Под подушкой лежит старая плюшевая собака без одного глаза, но внутри ничего не спрятано.", tag: "" }
+            ]
+        },
+        "6": {
+            file: "room6.jpg",
+            title: "06. Оранжерея",
+            desc: "Стеклянный купол зарос чёрным плющом. В центре цветёт куст мёртвенно-белых роз.",
+            img: makePlaceholder("06. ОРАНЖЕРЕЯ", "#152419"),
+            spots: [
+                { x: 50, y: 62, icon: "🌹", file: "clue_6_1.jpg", sub: "Свежевскопанная земля под шипами", title: "Корни белой розы", text: "Земля под корнями старого куста выглядит недавно перекопанной.", tag: "🔓 ТАЙНИК (Нужна Элеонора Кроу): Вы вспоминаете считалку и находите карточку «Садовый секатор»!" },
+                { x: 20, y: 62, icon: "📓", file: "clue_6_2.jpg", sub: "Записи на полях садового каталога", title: "Дневник садовника Тобиаса", text: "«В ночь перед замуровыванием я видел, как хозяин Артур спускался в Тайную молельню с рулоном чёрного шёлка. Он плакал и молил простить его».", tag: "📌 ГДЕ ИСКАТЬ ШЁЛК: В Тайной молельне" },
+                { x: 88, y: 32, icon: "🧪", file: "clue_6_3.jpg", sub: "Мутный стеклянный флакон без этикетки", title: "Склянка с удобрением", text: "Обычная стеклянная бутылка с засохшим осадком. Никаких зацепок.", tag: "" },
+                { x: 35, y: 30, icon: "🌿", file: "clue_6_4.jpg", sub: "Густые стебли, оплетающие купол", title: "Заросли чёрного плюща", text: "Сухие ветви намертво вросли в трещины стеклянной крыши. Сквозь листья виднеется лишь тёмное грозовое небо.", tag: "" },
+                { x: 81, y: 71, icon: "🪴", file: "clue_6_5.jpg", sub: "Опрокинутые глиняные вазоны", title: "Разбитые цветочные горшки", text: "В рассыпавшейся сухой земле видны только засохшие луковицы тюльпанов и ржавый садовый совок без рукояти.", tag: "" }
+            ]
+        },
+        "7": {
+            file: "room7.jpg",
+            title: "07. Тайная молельня",
+            desc: "Подземное помещение без окон. В центре стоит каменный алтарь с тремя нишами.",
+            img: makePlaceholder("07. ТАЙНАЯ МОЛЕЛЬНЯ", "#24151c"),
+            spots: [
+                { x: 20, y: 62, icon: "🖤", file: "clue_7_1.jpg", sub: "Тяжёлый шёлк, поглощающий свет", title: "Сундук у алтаря", text: "Внутри аккуратно сложена тяжёлая чёрная ткань, не отражающая свет фонаря.", tag: "✉️ ВОЗЬМИТЕ СО СТОЛА: Карточка «Чёрное траурное покрывало»" },
+                { x: 49, y: 48, icon: "🕯️", file: "clue_7_2.jpg", sub: "Пергаментный фолиант на каменном пюпитре", title: "Алтарная книга договоров", text: "«Каждые тридцать лет прямая кровь Вейнов принадлежит Часам. Чтобы разорвать круг без крови, верните трём невинно замурованным их земные вещи и остановите время в час сделки».", tag: "📌 УСЛОВИЕ РИТУАЛА: Вернуть 3 вещи + остановить время" },
+                { x: 82, y: 40, icon: "👁️", file: "clue_7_3.jpg", sub: "Ледяная поверхность вулканического камня", title: "Обсидиановая плита", text: "Холодный чёрный камень вибрирует при прикосновении.", tag: "⚡ СПЕЦДЕЙСТВИЕ (Медиум Агата / Сестра Ирен): Вы слышите шёпот: «Тот, кому сегодня тридцать, носит белый халат врача»." },
+                { x: 67, y: 72, icon: "⚱️", file: "clue_7_4.jpg", sub: "Потемневшая бронзовая чаша на полу", title: "Курильница для благовоний", text: "Внутри осталась горстка серого пепла с горьким запахом ладана и смолы. Под чашей на камне нет никаких символов.", tag: "" },
+                { x: 66, y: 26, icon: "🗿", file: "clue_7_5.jpg", sub: "Высеченный в стене барельеф", title: "Каменный символ песочных часов", text: "Грубая резьба по сырому известняку покрыта белым соляным налётом. Это лишь декоративный знак старого ордена.", tag: "" }
+            ]
+        },
+        "8": {
+            file: "",
+            title: "08. Башня с Часами",
+            desc: "Сердце проклятия. Огромный обсидиановый маятник раскачивается над алтарём. Проведите ритуал!",
+            img: "",
+            spots: []
+        }
+    };
+
+    let currentRoomId = "1";
+    const inspectedMap = {};
+    let isDrawerOpen = false;
+
+    function toggleDrawer() {
+        isDrawerOpen = !isDrawerOpen;
+        const drawer = document.getElementById('journal-drawer');
+        const arrow = document.getElementById('drawer-arrow');
+        if (isDrawerOpen) {
+            drawer.classList.add('open');
+            arrow.innerText = '▼ Свернуть';
+        } else {
+            drawer.classList.remove('open');
+            arrow.innerText = '▲ Открыть';
+        }
+    }
+
+    function updateSelectLabels() {
+        const sel = document.getElementById('room-select');
+        const labels = {
+            "1": "01. Главный Холл (Раунд 1)",
+            "2": "02. Столовая (Раунд 1)",
+            "3": "03. Библиотека (Раунд 2)",
+            "4": "04. Кабинет Артура (Раунд 2)",
+            "5": "05. Детская — Замуровано (Раунд 3)",
+            "6": "06. Оранжерея (Раунд 3)",
+            "7": "07. Тайная молельня (Раунд 4)",
+            "8": "08. Башня с Часами — ФИНАЛ (Раунд 5)"
+        };
+        for (let i = 0; i < sel.options.length; i++) {
+            const optVal = sel.options[i].value;
+            const prefix = unlockedRooms[optVal] ? "" : "🔒 ";
+            sel.options[i].text = prefix + labels[optVal];
+        }
+    }
+
+    function loadRoom(id) {
+        if (roomPasswords[id] && !unlockedRooms[id]) {
+            pendingRoomId = id;
+            document.getElementById('pass-hint').innerText = roomPasswords[id].hint;
+            document.getElementById('pass-input').value = '';
+            document.getElementById('pass-error').style.display = 'none';
+            document.getElementById('pass-modal').style.display = 'flex';
+            document.getElementById('room-select').value = currentRoomId;
+            return;
+        }
+
+        currentRoomId = id;
+        const data = roomsData[id];
+        if (!inspectedMap[id]) inspectedMap[id] = new Array();
+
+        const descBanner = document.getElementById('room-desc');
+        descBanner.innerText = data.desc;
+        descBanner.style.opacity = '1';
+
+        const counterEl = document.getElementById('counter');
+        const viewportEl = document.getElementById('viewport');
+        const drawerEl = document.getElementById('journal-drawer');
+        const ritualEl = document.getElementById('ritual-screen');
+
+        if (id === "8") {
+            counterEl.innerText = "ФИНАЛ";
+            counterEl.classList.remove('empty');
+            viewportEl.style.display = 'none';
+            drawerEl.style.display = 'none';
+            descBanner.style.display = 'none';
+            ritualEl.style.display = 'block';
+            return;
+        } else {
+            viewportEl.style.display = 'flex';
+            drawerEl.style.display = 'flex';
+            descBanner.style.display = 'block';
+            ritualEl.style.display = 'none';
+        }
+
+        const imgEl = document.getElementById('room-img');
+        const blurBgEl = document.getElementById('room-blur-bg');
+
+        imgEl.onerror = function() {
+            this.onerror = null;
+            this.src = data.img;
+            blurBgEl.src = data.img;
+        };
+
+        if (data.file) {
+            imgEl.src = data.file;
+            blurBgEl.src = data.file;
+        } else {
+            imgEl.src = data.img;
+            blurBgEl.src = data.img;
+        }
+
+        renderScene();
+        renderFindings();
+    }
+
+    function submitPass() {
+        const val = document.getElementById('pass-input').value.trim().toUpperCase();
+        if (pendingRoomId && val === roomPasswords[pendingRoomId].code.toUpperCase()) {
+            unlockedRooms[pendingRoomId] = true;
+            updateSelectLabels();
+            document.getElementById('pass-modal').style.display = 'none';
+            document.getElementById('room-select').value = pendingRoomId;
+            loadRoom(pendingRoomId);
+        } else {
+            document.getElementById('pass-error').style.display = 'block';
+        }
+    }
+
+    function cancelPass() {
+        document.getElementById('pass-modal').style.display = 'none';
+        document.getElementById('room-select').value = currentRoomId;
+    }
+
+    function renderScene() {
+        const scene = document.getElementById('scene');
+        scene.querySelectorAll('.hotspot').forEach(el => el.remove());
+
+        const data = roomsData[currentRoomId];
+        const inspectedList = inspectedMap[currentRoomId];
+        const remaining = 3 - inspectedList.length;
+
+        const counterEl = document.getElementById('counter');
+        counterEl.innerText = 'Осмотров: ' + remaining + ' / 3';
+        if (remaining === 0) counterEl.classList.add('empty');
+        else counterEl.classList.remove('empty');
+
+        data.spots.forEach((spot, idx) => {
+            const btn = document.createElement('div');
+            const isInspected = inspectedList.includes(idx);
+            btn.className = 'hotspot' + (isInspected ? ' inspected' : '') + ((!isInspected && remaining === 0) ? ' disabled' : '');
+            btn.style.left = spot.x + '%';
+            btn.style.top = spot.y + '%';
+            btn.innerText = isInspected ? '✓' : spot.icon;
+
+            btn.onclick = () => inspectSpot(idx);
+            scene.appendChild(btn);
+        });
+    }
+
+    function inspectSpot(idx) {
+        const inspectedList = inspectedMap[currentRoomId];
+        const spot = roomsData[currentRoomId].spots[idx];
+
+        if (!inspectedList.includes(idx)) {
+            if (inspectedList.length >= 3) {
+                alert("Лимит осмотров в этой комнате исчерпан (3 из 3)! Переходите к другим комнатам или обсудите находки.");
+                return;
+            }
+            inspectedList.push(idx);
+            renderScene();
+            renderFindings();
+        }
+
+        const zoomBox = document.getElementById('zoom-box');
+        zoomBox.classList.remove('zoomed');
+        document.getElementById('zoom-hint').innerText = '🔍 Нажмите на фото, чтобы приблизить';
+
+        const modalImg = document.getElementById('modal-img');
+        const fallbackSVG = makeClueCardSVG(spot.icon, spot.title, spot.sub);
+        modalImg.onerror = function() {
+            this.onerror = null;
+            this.src = fallbackSVG;
+        };
+        modalImg.src = spot.file ? spot.file : fallbackSVG;
+
+        document.getElementById('modal-title').innerText = spot.icon + ' ' + spot.title;
+        document.getElementById('modal-text').innerText = spot.text;
+        const tagBox = document.getElementById('modal-tag');
+        tagBox.innerHTML = spot.tag ? '<span class="special-tag">' + spot.tag + '</span>' : '';
+        document.getElementById('clue-modal').style.display = 'flex';
+    }
+
+    function toggleZoom() {
+        const zoomBox = document.getElementById('zoom-box');
+        const hint = document.getElementById('zoom-hint');
+        zoomBox.classList.toggle('zoomed');
+        if (zoomBox.classList.contains('zoomed')) {
+            hint.innerText = '🔎 Нажмите, чтобы отдалить';
+        } else {
+            hint.innerText = '🔍 Нажмите на фото, чтобы приблизить';
+        }
+    }
+
+    function closeModal() {
+        document.getElementById('clue-modal').style.display = 'none';
+    }
+
+    function renderFindings() {
+        const list = document.getElementById('findings-list');
+        const drawerTitle = document.getElementById('drawer-title');
+        list.innerHTML = '';
+        const data = roomsData[currentRoomId];
+        const inspectedList = inspectedMap[currentRoomId];
+
+        drawerTitle.innerText = '📜 Журнал находок комнаты (' + inspectedList.length + ' / 3)';
+
+        if (inspectedList.length === 0) {
+            list.innerHTML = '<p style="color:#777; text-align:center; font-size:13.5px; padding-top:15px;">Нажимайте на золотые маркеры на экране, чтобы осмотреть предметы в этой комнате.</p>';
+            return;
+        }
+
+        inspectedList.forEach(idx => {
+            const spot = data.spots[idx];
+            const card = document.createElement('div');
+            card.className = 'finding-card';
+            card.onclick = () => inspectSpot(idx);
+            card.innerHTML = '<h3>' + spot.icon + ' ' + spot.title + '</h3>' +
+                             '<p>' + spot.text + '</p>' +
+                             (spot.tag ? '<span class="special-tag">' + spot.tag + '</span>' : '');
+            list.appendChild(card);
+        });
+    }
+
+    function checkRitual() {
+        const victim = document.getElementById('r-victim').value;
+        const time = document.getElementById('r-time').value.trim();
+        const mirror = document.getElementById('r-mirror').value;
+        const checked = Array.from(document.querySelectorAll('input[name="r-items"]:checked')).map(el => el.value);
+
+        const resBox = document.getElementById('ritual-result');
+        resBox.style.display = 'block';
+
+        if (!victim || !time || !mirror || checked.length === 0) {
+            resBox.className = 'ritual-result lose';
+            resBox.innerHTML = '<b>Ритуал не начат:</b> Заполните все 4 пункта на алтаре!';
+            return;
+        }
+
+        if (mirror === 'smash') {
+            resBox.className = 'ritual-result lose';
+            resBox.innerHTML = '<b>💀 КАТАСТРОФА!</b> Вы ударили по обсидиановому зеркалу. Стекло разлетелось на тысячи осколков, и Тень Хозяина Часов вырвалась на свободу, поглотив особняк. Ваша команда проиграла!';
+            return;
+        }
+
+        const hasCorrectItems = checked.length === 3 &&
+                                checked.includes('thimble') &&
+                                checked.includes('secateurs') &&
+                                checked.includes('gear');
+
+        const isCorrectTime = (time === '03:15' || time === '3:15');
+
+        if (victim === 'victor' && hasCorrectItems && isCorrectTime && mirror === 'cover') {
+            resBox.className = 'ritual-result win';
+            resBox.innerHTML = '<b>✨ ПРОКЛЯТИЕ СНЯТО!</b> Вы накрыли зеркало траурным шёлком, положили на алтарь вещи Марты, Тобиаса и Карла и остановили маятник ровно в 03:15. Печать с Виктора Вейна спала, а тяжёлые дубовые двери Холла с грохотом распахнулись навстречу рассвету. Сообщите ведущему о вашей победе!';
+        } else {
+            resBox.className = 'ritual-result lose';
+            resBox.innerHTML = '<b>⚠️ ОШИБКА В РИТУАЛЕ!</b> Маятник со скрежетом сорвался с тормоза — одно из условий (жертва, три предмета слуг, время остановки или защита зеркала) выбрано неверно. Перепроверьте улики и попробуйте снова!';
+        }
+    }
+
+    updateSelectLabels();
+    const urlParams = new URLSearchParams(window.location.search);
+    const startId = urlParams.get('id');
+    if (startId && roomsData[startId]) {
+        if (unlockedRooms[startId]) {
+            document.getElementById('room-select').value = startId;
+            loadRoom(startId);
+        } else {
+            loadRoom("1");
+        }
+    } else {
+        loadRoom("1");
+    }
+</script>
+</body>
+</html>
