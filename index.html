@@ -946,36 +946,33 @@
     } else {
         loadRoom("1");
     }
-    const bgAudio = document.getElementById('bg-ambient');
-    const soundBtn = document.getElementById('sound-toggle');
-    bgAudio.volume = 0.35; // Громкость 35%, чтобы не мешало обсуждению
-    let soundStarted = false;
 
-    function toggleRoomSound() {
-        if (bgAudio.paused) {
-            bgAudio.play().then(() => {
-                soundStarted = true;
-                soundBtn.innerText = '🔊 Звук: ВКЛ';
-            }).catch(() => {});
-        } else {
-            bgAudio.pause();
-            soundBtn.innerText = '🔇 Звук: ВЫКЛ';
-        }
-    }
+    // Встроенный модуль фонового звука для мобильных браузеров
+    (function() {
+        const bgAudio = new Audio('ambient.mp3');
+        bgAudio.loop = true;
+        bgAudio.volume = 0.35;
 
-    // Автоматический запуск звука при первом касании экрана игроком
-    document.addEventListener('click', function initFirstTouch() {
-        if (!soundStarted && bgAudio.paused) {
-            bgAudio.play().then(() => {
-                soundStarted = true;
-                soundBtn.innerText = '🔊 Звук: ВКЛ';
-            }).catch(() => {});
-        }
-        document.removeEventListener('click', initFirstTouch);
-    });
+        const btn = document.createElement('button');
+        btn.innerText = '🔇 Звук: ВЫКЛ';
+        btn.style.cssText = 'position:fixed; bottom:54px; right:14px; z-index:99; background:rgba(13,14,18,0.9); color:#d4a838; border:1px solid #d4a838; padding:7px 13px; border-radius:20px; font-family:Georgia,serif; font-size:12px; cursor:pointer;';
+        document.body.appendChild(btn);
+
+        btn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            if (bgAudio.paused) {
+                btn.innerText = '⏳ Загрузка...';
+                bgAudio.play().then(function() {
+                    btn.innerText = '🔊 Звук: ВКЛ';
+                }).catch(function(err) {
+                    btn.innerText = '⚠️ Ошибка: нет ambient.mp3';
+                });
+            } else {
+                bgAudio.pause();
+                btn.innerText = '🔇 Звук: ВЫКЛ';
+            }
+        });
+    })();
 </script>
-<!-- Фоновый звук комнат -->
-<audio id="bg-ambient" src="ambient.mp3" loop preload="auto"></audio>
-<button id="sound-toggle" onclick="toggleRoomSound()" style="position: fixed; bottom: 52px; right: 14px; z-index: 60; background: rgba(13, 14, 18, 0.85); color: #d4a838; border: 1px solid #d4a838; padding: 6px 12px; border-radius: 20px; font-family: Georgia, serif; font-size: 12px; cursor: pointer;">🔇 Звук: ВЫКЛ</button>
 </body>
 </html>
